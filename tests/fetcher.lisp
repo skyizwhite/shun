@@ -1,8 +1,9 @@
 (defpackage #:shun-test/fetcher
   (:use #:cl
         #:rove)
+  (:import-from #:shun/bypass
+                #:*bypass*)
   (:import-from #:shun/fetcher
-                #:*bypass*
                 #:deffetcher
                 #:revalidate-tag))
 (in-package #:shun-test/fetcher)

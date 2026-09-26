@@ -10,6 +10,12 @@ A page is rendered once, served with `stale-while-revalidate`, and only rendered
 
 Every piece keeps its state in memory, so it fits a single-process deployment. Data caches and path versions are synchronized on SBCL only.
 
+`*bypass*` turns all of it off while it is true: every fetcher runs its body on each call and keeps nothing, and the middleware passes every request through. Set it in development, where content should show up on the next reload:
+
+```lisp
+(setf shun:*bypass* (dev-mode-p))
+```
+
 ## Usage
 
 ```lisp
@@ -64,7 +70,7 @@ The next request to those paths renders again and gets a new ETag. Every other p
 
 Defines `name` with [function-cache](https://github.com/AccelerationNet/function-cache)'s `defcached`, keyed on its arguments, and registers its cache under each string in `tags`. `revalidate-tag` clears every cache registered under the tag and signals an error for a tag no fetcher carries.
 
-`*bypass*` turns the fetchers' caches off while it is true: every call runs the body and nothing is kept. Set it in development, where content should show up on the next reload. Other `defcached` functions are not affected.
+Other `defcached` functions are not affected by `*bypass*`.
 
 ## revalidate-path and page-version
 
@@ -84,14 +90,13 @@ Path versions start over when the process does, so a process must not reuse the 
 
 The `304` short-circuits the app, so only stamp pages whose content changes solely through `revalidate-path` or `renew-build-id`. A page that varies per request must answer with another `Cache-Control`, or carry a query string.
 
-To keep whole subtrees out, such as assets and an API, and to turn the middleware off in development, compose it with [lack-mw](https://github.com/skyizwhite/lack-mw)'s `mw-except` and `with-args`. `lack:builder` drops a middleware that evaluates to `nil`.
+To keep whole subtrees out, such as assets and an API, compose it with [lack-mw](https://github.com/skyizwhite/lack-mw)'s `mw-except`, and `with-args` to pass options.
 
 ```lisp
 (defparameter *app*
   (lack:builder
-   (unless (dev-mode-p)
-     (mw-except '("/assets/*" "/api/*")
-       (with-args *mw-shun* :cache-control "public, max-age=60")))
+   (mw-except '("/assets/*" "/api/*")
+     (with-args *mw-shun* :cache-control "public, max-age=60"))
    *raw-app*))
 ```
 

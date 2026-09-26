@@ -1,6 +1,8 @@
 (defpackage #:shun-test/etag
   (:use #:cl
         #:rove)
+  (:import-from #:shun/bypass
+                #:*bypass*)
   (:import-from #:shun/path
                 #:*page-versions*
                 #:revalidate-path)
@@ -47,7 +49,12 @@
         (revalidate-path "/about")
         (ok (string= root (current-etag "/")))
         (ok (string/= about (current-etag "/about")))))
-    (testing "takes another version function"
+    (testing "passes everything through while bypassed"
+    (let ((app (funcall *mw-shun* (swr-app)))
+          (*bypass* t))
+      (ok (null (getf (second (funcall app (make-env))) :etag)))
+      (ok (= 200 (first (funcall app (make-env :if-none-match (current-etag "/"))))))))
+  (testing "takes another version function"
       (ok (string/= (current-etag "/")
                     (current-etag "/" :version (lambda (path)
                                                  (declare (ignore path))

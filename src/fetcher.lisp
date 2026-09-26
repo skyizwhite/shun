@@ -6,13 +6,11 @@
                 #:find-function-cache-for-name
                 #:hash-table-function-cache
                 #:get-cached-value)
-  (:export #:*bypass*
-           #:deffetcher
+  (:import-from #:shun/bypass
+                #:*bypass*)
+  (:export #:deffetcher
            #:revalidate-tag))
 (in-package #:shun/fetcher)
-
-(defvar *bypass* nil
-  "When true, every fetcher runs its body on each call and stores nothing.")
 
 (defclass fetcher-cache (hash-table-function-cache) ())
 

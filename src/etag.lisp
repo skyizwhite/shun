@@ -2,6 +2,8 @@
   (:use #:cl)
   (:import-from #:lack/util
                 #:funcall-with-cb)
+  (:import-from #:shun/bypass
+                #:*bypass*)
   (:import-from #:shun/path
                 #:page-version)
   (:export #:*swr-cache-control*
@@ -62,7 +64,7 @@ own when an image dumped with UIOP starts."
                     (cache-control *swr-cache-control*)
                     (taggable-p (lambda (res) (opted-in-p res cache-control))))
     (lambda (env)
-      (if (not (taggable-request-p env))
+      (if (or *bypass* (not (taggable-request-p env)))
           (funcall app env)
           (let ((etag (current-etag (getf env :path-info) :version version)))
             (if (if-none-match-p env etag)
@@ -75,7 +77,8 @@ own when an image dumped with UIOP starts."
                        res))))))))
   "Stamps a GET or HEAD page response with an ETag made of the build id and the
 path's version, and answers a matching If-None-Match with 304 before the app
-runs. A request with a query string is never tagged.
+runs. A request with a query string is never tagged, and nothing is while
+*BYPASS* is true.
 Options: :VERSION (function of a path returning its version, PAGE-VERSION by
 default), :CACHE-CONTROL (the header a 304 carries and, by default, the one a
 200 must carry to be tagged), :TAGGABLE-P (function of a response deciding
