@@ -64,6 +64,8 @@ The next request to those paths renders again and gets a new ETag. Every other p
 
 Defines `name` with [function-cache](https://github.com/AccelerationNet/function-cache)'s `defcached`, keyed on its arguments, and registers its cache under each string in `tags`. `revalidate-tag` clears every cache registered under the tag and signals an error for a tag no fetcher carries.
 
+`*caching*` turns the fetchers' caches off while it is `nil`: every call runs the body and nothing is kept. Set it to `nil` in development, where content should show up on the next reload. Other `defcached` functions are not affected.
+
 ## revalidate-path and page-version
 
 `page-version` returns how many times a path has been revalidated, starting at `0`. `revalidate-path` adds one. The middleware builds its ETag from that number, so bumping it makes every tag issued for that path stale.

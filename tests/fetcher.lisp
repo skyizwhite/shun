@@ -2,6 +2,7 @@
   (:use #:cl
         #:rove)
   (:import-from #:shun/fetcher
+                #:*caching*
                 #:deffetcher
                 #:revalidate-tag))
 (in-package #:shun-test/fetcher)
@@ -40,6 +41,19 @@
     (revalidate-tag "gamma")
     (fetch-gamma)
     (ok (= 2 *gamma-calls*))))
+
+(deftest caching
+  (testing "off, every call runs the body and nothing is kept"
+    (reset-fetchers)
+    (let ((*caching* nil))
+      (ok (= 10 (fetch-alpha 1)))
+      (ok (= 10 (fetch-alpha 1)))
+      (ok (= 2 *alpha-calls*)))
+    (fetch-alpha 1)
+    (ok (= 3 *alpha-calls*)))
+  (testing "back on, results are kept again"
+    (fetch-alpha 1)
+    (ok (= 3 *alpha-calls*))))
 
 (deftest revalidate-tag
   (testing "clears every fetcher carrying the tag and nothing else"
