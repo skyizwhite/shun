@@ -6,25 +6,25 @@
                 #:find-function-cache-for-name
                 #:hash-table-function-cache
                 #:get-cached-value)
-  (:export #:*caching*
+  (:export #:*bypass*
            #:deffetcher
            #:revalidate-tag))
 (in-package #:shun/fetcher)
 
-(defvar *caching* t
-  "When NIL, every fetcher runs its body on each call and stores nothing.")
+(defvar *bypass* nil
+  "When true, every fetcher runs its body on each call and stores nothing.")
 
 (defclass fetcher-cache (hash-table-function-cache) ())
 
 (defmethod get-cached-value ((cache fetcher-cache) key)
-  (if *caching*
-      (call-next-method)
-      (values nil nil)))
+  (if *bypass*
+      (values nil nil)
+      (call-next-method)))
 
 (defmethod (setf get-cached-value) (new (cache fetcher-cache) key)
-  (if *caching*
-      (call-next-method)
-      new))
+  (if *bypass*
+      new
+      (call-next-method)))
 
 (defvar *tagged-fetchers* (make-hash-table :test #'equal)
   "Tag string -> the names of the fetchers it clears.")

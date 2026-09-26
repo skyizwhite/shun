@@ -2,7 +2,7 @@
   (:use #:cl
         #:rove)
   (:import-from #:shun/fetcher
-                #:*caching*
+                #:*bypass*
                 #:deffetcher
                 #:revalidate-tag))
 (in-package #:shun-test/fetcher)
@@ -42,16 +42,16 @@
     (fetch-gamma)
     (ok (= 2 *gamma-calls*))))
 
-(deftest caching
-  (testing "off, every call runs the body and nothing is kept"
+(deftest bypass
+  (testing "every call runs the body and nothing is kept"
     (reset-fetchers)
-    (let ((*caching* nil))
+    (let ((*bypass* t))
       (ok (= 10 (fetch-alpha 1)))
       (ok (= 10 (fetch-alpha 1)))
       (ok (= 2 *alpha-calls*)))
     (fetch-alpha 1)
     (ok (= 3 *alpha-calls*)))
-  (testing "back on, results are kept again"
+  (testing "results are kept again once it is off"
     (fetch-alpha 1)
     (ok (= 3 *alpha-calls*))))
 
