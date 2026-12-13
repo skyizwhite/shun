@@ -6,7 +6,7 @@ A page is rendered once, served with `stale-while-revalidate`, and only rendered
 
 - **Tagged fetchers**: `deffetcher` memoizes a data fetch and files it under tags. `revalidate-tag` drops every cached result under a tag.
 - **Path versions**: `revalidate-path` bumps a counter for one path. `page-version` reads it.
-- **`*mw-shun*`**: a [Lack](https://github.com/fukamachi/lack) middleware that stamps each page with a weak ETag made of the build id and the path's version, and answers a matching `If-None-Match` with `304` before the app runs.
+- **`shun-middleware`**: a function returning a [Lack](https://github.com/fukamachi/lack) middleware that stamps each page with a weak ETag made of the build id and the path's version, and answers a matching `If-None-Match` with `304` before the app runs.
 
 Every piece keeps its state in memory, so it fits a single-process deployment. Data caches and path versions are synchronized on SBCL only.
 
@@ -26,7 +26,7 @@ Every piece keeps its state in memory, so it fits a single-process deployment. D
                 #:deffetcher
                 #:revalidate-tag
                 #:revalidate-path
-                #:*mw-shun*
+                #:shun-middleware
                 #:*swr-cache-control*))
 (in-package #:app/main)
 
@@ -38,7 +38,7 @@ Every piece keeps its state in memory, so it fits a single-process deployment. D
 
 (defparameter *app*
   (lack:builder
-   *mw-shun*
+   (shun-middleware)
    *raw-app*))
 ```
 
@@ -76,9 +76,9 @@ Other `defcached` functions are not affected by `*bypass*`.
 
 `page-version` returns how many times a path has been revalidated, starting at `0`. `revalidate-path` adds one. The middleware builds its ETag from that number, so bumping it makes every tag issued for that path stale.
 
-## *mw-shun*
+## shun-middleware
 
-The middleware handles a request when it is `GET` or `HEAD`, and has no query string. Its ETag is `W/"<build-id>.<version>"`. `renew-build-id` replaces the build id, which invalidates every path at once.
+`shun-middleware` takes the options below and returns a Lack middleware. That middleware handles a request when it is `GET` or `HEAD`, and has no query string. Its ETag is `W/"<build-id>.<version>"`. `renew-build-id` replaces the build id, which invalidates every path at once.
 
 Path versions start over when the process does, so a process must not reuse the build id of an earlier one. The build id is taken when the code loads and renewed when an image dumped with UIOP starts. An image dumped any other way should call `renew-build-id` at startup.
 
@@ -90,13 +90,13 @@ Path versions start over when the process does, so a process must not reuse the 
 
 The `304` short-circuits the app, so only stamp pages whose content changes solely through `revalidate-path` or `renew-build-id`. A page that varies per request must answer with another `Cache-Control`, or carry a query string.
 
-To keep whole subtrees out, such as assets and an API, compose it with [lack-mw](https://github.com/skyizwhite/lack-mw)'s `mw-except`, and `with-args` to pass options.
+Options are passed as keyword arguments. To keep whole subtrees out, such as assets and an API, compose it with [lack-mw](https://github.com/skyizwhite/lack-mw)'s `mw-except`.
 
 ```lisp
 (defparameter *app*
   (lack:builder
    (mw-except '("/assets/*" "/api/*")
-     (with-args *mw-shun* :cache-control "public, max-age=60"))
+     (shun-middleware :cache-control "public, max-age=60"))
    *raw-app*))
 ```
 

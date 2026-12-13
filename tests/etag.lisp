@@ -8,7 +8,7 @@
                 #:revalidate-path)
   (:import-from #:shun/etag
                 #:*swr-cache-control*
-                #:*mw-shun*
+                #:shun-middleware
                 #:current-etag
                 #:renew-build-id
                 #:opaque-tag
@@ -50,7 +50,7 @@
         (ok (string= root (current-etag "/")))
         (ok (string/= about (current-etag "/about")))))
     (testing "passes everything through while bypassed"
-    (let ((app (funcall *mw-shun* (swr-app)))
+    (let ((app (funcall (shun-middleware) (swr-app)))
           (*bypass* t))
       (ok (null (getf (second (funcall app (make-env))) :etag)))
       (ok (= 200 (first (funcall app (make-env :if-none-match (current-etag "/"))))))))
@@ -106,10 +106,10 @@
     (ok (not (opted-in-p (list 200 (list :content-type "text/html") nil) *swr-cache-control*)))
     (ok (not (opted-in-p (swr-response :set-cookie "a=b") *swr-cache-control*)))))
 
-(deftest mw-shun
+(deftest shun-middleware
   (let* ((*page-versions* (make-hash-table :test #'equal))
          (calls 0)
-         (app (funcall *mw-shun* (swr-app (lambda () (incf calls)))))
+         (app (funcall (shun-middleware) (swr-app (lambda () (incf calls)))))
          (etag (current-etag "/")))
     (testing "tags a fresh response"
       (let ((res (funcall app (make-env))))
@@ -138,13 +138,13 @@
     (testing "leaves a request with a query string untouched"
       (ok (null (getf (second (funcall app (make-env :query "x=1"))) :etag)))))
   (testing "leaves a response that did not opt in untouched"
-    (let ((app (funcall *mw-shun*
+    (let ((app (funcall (shun-middleware)
                         (lambda (env)
                           (declare (ignore env))
                           (list 200 (list :cache-control "private, no-store") (list "body"))))))
       (ok (null (getf (second (funcall app (make-env))) :etag)))))
   (testing "tags a delayed response"
-    (let* ((app (funcall *mw-shun*
+    (let* ((app (funcall (shun-middleware)
                          (lambda (env)
                            (declare (ignore env))
                            (lambda (responder) (funcall responder (swr-response))))))
@@ -154,26 +154,24 @@
   (testing "takes another Cache-Control as the opt-in and the 304's header"
     (let* ((*page-versions* (make-hash-table :test #'equal))
            (public "public, max-age=60")
-           (app (funcall *mw-shun*
+           (app (funcall (shun-middleware :cache-control public)
                          (lambda (env)
                            (declare (ignore env))
-                           (list 200 (list :cache-control public) (list "body")))
-                         :cache-control public)))
+                           (list 200 (list :cache-control public) (list "body"))))))
       (ok (string= (current-etag "/") (getf (second (funcall app (make-env))) :etag)))
       (let ((res (funcall app (make-env :if-none-match (current-etag "/")))))
         (ok (= 304 (first res)))
         (ok (string= public (getf (second res) :cache-control))))))
   (testing "takes another opt-in predicate"
-    (let ((app (funcall *mw-shun*
+    (let ((app (funcall (shun-middleware :taggable-p (lambda (res) (= 200 (first res))))
                         (lambda (env)
                           (declare (ignore env))
-                          (list 200 (list :content-type "text/html") (list "body")))
-                        :taggable-p (lambda (res) (= 200 (first res))))))
+                          (list 200 (list :content-type "text/html") (list "body"))))))
       (ok (string= (current-etag "/") (getf (second (funcall app (make-env))) :etag)))))
   (testing "takes another version function"
     (let* ((*page-versions* (make-hash-table :test #'equal))
            (version (lambda (path) (length path)))
-           (app (funcall *mw-shun* (swr-app) :version version)))
+           (app (funcall (shun-middleware :version version) (swr-app))))
       (ok (= 304 (first (funcall app (make-env :path "/about"
                                                :if-none-match (current-etag "/xxxxx" :version version))))))
       (ok (= 200 (first (funcall app (make-env :path "/about"
