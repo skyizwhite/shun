@@ -7,7 +7,7 @@
   (:import-from #:shun/path
                 #:page-version)
   (:export #:*swr-cache-control*
-           #:*mw-shun*
+           #:shun-middleware
            #:current-etag
            #:renew-build-id))
 (in-package #:shun/etag)
@@ -59,10 +59,18 @@ own when an image dumped with UIOP starts."
       (setf (getf headers :etag) etag)
       (list* status headers body))))
 
-(defparameter *mw-shun*
-  (lambda (app &key (version #'page-version)
-                    (cache-control *swr-cache-control*)
-                    (taggable-p (lambda (res) (opted-in-p res cache-control))))
+(defun shun-middleware (&key (version #'page-version)
+                          (cache-control *swr-cache-control*)
+                          (taggable-p (lambda (res) (opted-in-p res cache-control))))
+  "Return a Lack middleware that stamps a GET or HEAD page response with an ETag
+made of the build id and the path's version, and answers a matching
+If-None-Match with 304 before the app runs. A request with a query string is
+never tagged, and nothing is while *BYPASS* is true.
+Options: :VERSION (function of a path returning its version, PAGE-VERSION by
+default), :CACHE-CONTROL (the header a 304 carries and, by default, the one a
+200 must carry to be tagged), :TAGGABLE-P (function of a response deciding
+whether it gets an ETag)."
+  (lambda (app)
     (lambda (env)
       (if (or *bypass* (not (taggable-request-p env)))
           (funcall app env)
@@ -74,12 +82,4 @@ own when an image dumped with UIOP starts."
                  (lambda (res)
                    (if (funcall taggable-p res)
                        (tag-response res etag)
-                       res))))))))
-  "Stamps a GET or HEAD page response with an ETag made of the build id and the
-path's version, and answers a matching If-None-Match with 304 before the app
-runs. A request with a query string is never tagged, and nothing is while
-*BYPASS* is true.
-Options: :VERSION (function of a path returning its version, PAGE-VERSION by
-default), :CACHE-CONTROL (the header a 304 carries and, by default, the one a
-200 must carry to be tagged), :TAGGABLE-P (function of a response deciding
-whether it gets an ETag).")
+                       res)))))))))

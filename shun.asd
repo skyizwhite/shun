@@ -1,5 +1,5 @@
 (defsystem "shun"
-  :version "0.1.0"
+  :version "0.2.0"
   :description "On-demand revalidation for web apps: tagged data caches, per-path versions and a version-stamped ETag middleware for Lack"
   :author "Akira Tempaku"
   :maintainer "Akira Tempaku <paku@skyizwhite.dev>"
