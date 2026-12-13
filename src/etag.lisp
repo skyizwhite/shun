@@ -62,10 +62,10 @@ own when an image dumped with UIOP starts."
 (defun shun-middleware (&key (version #'page-version)
                           (cache-control *swr-cache-control*)
                           (taggable-p (lambda (res) (opted-in-p res cache-control))))
-  "Stamps a GET or HEAD page response with an ETag made of the build id and the
-path's version, and answers a matching If-None-Match with 304 before the app
-runs. A request with a query string is never tagged, and nothing is while
-*BYPASS* is true.
+  "Return a Lack middleware that stamps a GET or HEAD page response with an ETag
+made of the build id and the path's version, and answers a matching
+If-None-Match with 304 before the app runs. A request with a query string is
+never tagged, and nothing is while *BYPASS* is true.
 Options: :VERSION (function of a path returning its version, PAGE-VERSION by
 default), :CACHE-CONTROL (the header a 304 carries and, by default, the one a
 200 must carry to be tagged), :TAGGABLE-P (function of a response deciding

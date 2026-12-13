@@ -106,7 +106,7 @@
     (ok (not (opted-in-p (list 200 (list :content-type "text/html") nil) *swr-cache-control*)))
     (ok (not (opted-in-p (swr-response :set-cookie "a=b") *swr-cache-control*)))))
 
-(deftest shun-middleware
+(deftest middleware
   (let* ((*page-versions* (make-hash-table :test #'equal))
          (calls 0)
          (app (funcall (shun-middleware) (swr-app (lambda () (incf calls)))))
